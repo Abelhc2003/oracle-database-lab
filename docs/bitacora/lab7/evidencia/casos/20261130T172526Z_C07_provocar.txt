@@ -1,0 +1,10 @@
+== EVIDENCIA alumno=E032 hora=2026-11-30T17:25:26Z origen=t6/C07_provocar
+== EVIDENCIA contenedor=332415d33bff dbid=1509902213 arranque=2026-11-26T16:28:02 scn=6687721
+[APP] 
+[APP] ERROR:
+[APP] ORA-00257: Archiver error. Connect AS SYSDBA only until resolved.
+[APP] Help: https://docs.oracle.com/error-help/db/ora-00257/
+[APP] 
+[APP] SP2-0751: Unable to connect to Oracle.  Exiting SQL*Plus
+[APP] Help: https://docs.oracle.com/error-help/db/sp2-0751/
+Búsquedas registradas por la web (C07_V1): 0
