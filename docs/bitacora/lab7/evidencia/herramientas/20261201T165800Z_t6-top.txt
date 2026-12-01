@@ -1,0 +1,12 @@
+== EVIDENCIA alumno=E032 hora=2026-12-01T16:58:00Z origen=t6/top
+== EVIDENCIA contenedor=332415d33bff dbid=1509902213 arranque=2026-12-01T15:41:17 scn=7727588
+== Top 5 sentencias por cpu (filtro: -) ==
+
+SQL_ID         PLAN_HASH       EJEC SEG_TOTAL    MS_EJEC  GETS_EJEC FILAS_EJEC TEXTO
+------------- ---------- ---------- --------- ---------- ---------- ---------- ------------------------------------------
+2sxqgx5hx76qr 3312420081      11710       0.5        0.0          3         16 select /*+ rule */ bucket, endpoint, col#,
+0sbbcuruzd66f 2239883476      29154       0.5        0.0          3          1 select /*+ rule */ bucket_cnt, row_cnt, ca
+00t1jxa7jzjh8          0        440       0.2        0.4         11          1 declare active_pid NUMBER; active_part_rc
+2wrx8j13jq2da 1035334878        368       0.2        0.6         69          7 select t.obj#, t.dataobj#, t.part#, t.hibo
+c3zymn7x3k6wy 3446064519        403       0.2        0.4         56          7 select obj#, dataobj#, part#, hiboundlen,
+-- Siguiente paso: «t6 plan SQL_ID» para ver el plan real de la que más pesa.
