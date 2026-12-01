@@ -1,0 +1,13 @@
+== EVIDENCIA alumno=E032 hora=2026-12-01T16:22:39Z origen=t6/C18_provocar
+== EVIDENCIA contenedor=332415d33bff dbid=1509902213 arranque=2026-12-01T15:41:17 scn=7721806
+
+==================== Lunes: el informe de pendientes con el histograma de ESTADO (y AWR guardando lo que pasa) ====================
+LUNES        plan 1767728868  195 lecturas/ejecución  4.6 ms  línea base: (ninguna)
+
+==================== Noche: la tarea de estadísticas recoge PEDIDO con las preferencias de la tabla (SIZE 1: sin histograma) ====================
+Preferencia METHOD_OPT de PEDIDO: FOR ALL COLUMNS SIZE 1
+
+==================== Martes: el mismo informe ====================
+MARTES       plan 2571571058  5227 lecturas/ejecución  17.9 ms  línea base: (ninguna)
+
+-- Hecho. Los de finanzas dicen que «el informe de pendientes tarda más desde hoy». Siguiente fase: caso C18 entender

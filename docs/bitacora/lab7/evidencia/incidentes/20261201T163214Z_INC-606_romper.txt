@@ -1,0 +1,7 @@
+== EVIDENCIA alumno=E032 hora=2026-12-01T16:32:14Z origen=t6/INC-606_romper
+== EVIDENCIA contenedor=332415d33bff dbid=1509902213 arranque=2026-12-01T15:41:17 scn=7724242
+== INC-606 · romper · alumno E032 · semilla 32
+
+Session altered.
+
+Roto: la búsqueda por código postal (versión V2, la buena) ya no va como ayer.

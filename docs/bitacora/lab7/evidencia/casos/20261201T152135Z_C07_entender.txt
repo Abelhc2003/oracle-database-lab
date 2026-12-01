@@ -1,0 +1,2 @@
+== EVIDENCIA alumno=E032 hora=2026-12-01T15:21:35Z origen=t6/C07_entender
+== EVIDENCIA contenedor=332415d33bff dbid=1509902213 arranque=2026-11-26T16:28:02 scn=6690073
