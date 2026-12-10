@@ -3,3 +3,5 @@ backups/
 backups/
 scripts/t6/salidas/
 scripts/t8/salidas/
+docs/bitacora/lab4/evidencia/config/*.ora
+docs/bitacora/lab6/evidencia/config/*.ora
