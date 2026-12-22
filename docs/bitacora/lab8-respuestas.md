@@ -55,38 +55,54 @@ S2 (218) estaba esperando a que terminara la transacción de S1 (210), no a la f
 2. ¿Qué error dio el UPDATE dentro de READ ONLY? ¿Qué precio tiene alargar una transacción de solo lectura (piensa en el undo y en ORA-01555)?
 ORA-01456: no se puede hacer UPDATE en una transacción READ ONLY. No bloquea a nadie (el ingreso entró y la cuenta 1 quedó en 1500), pero si dura mucho necesita undo antiguo, y si ya se ha reutilizado falla con ORA-01555. (casos/20261203T165833Z_C14_validar.txt)
 
+
 ## Parte C · C05 · ORA-01555
 1. Tamaño del undo, AUTOEXTENSIBLE, UNDO_RETENTION y a qué segundo falló el informe. ¿Qué dicen MAXQUERYLEN y SSOLDERRCNT de V$UNDOSTAT?
+UNDO_L8 de 10 MB, AUTOEXTENSIBLE NO, UNDO_RETENTION 900. El informe falló a los 20,23 s tras leer 1 fila (ORA-01555, segmento _SYSSMU12_2967849781$), mientras los lotes acababan en 1,02 s. En V$UNDOSTAT, la franja 17:01-17:09 tiene SSOLDERRCNT = 1 (un ORA-01555), MAXQUERYLEN = 0 y 6169 bloques de undo. Todo el undo estaba UNEXPIRED (9 MB). (casos/20261203T170934Z_C05_diagnosticar.txt)
 2. ¿Quién sufre el error y quién lo provoca? ¿Por qué RETENTION GUARANTEE no es gratis?
+Lo sufre el lector (el informe) y lo provocan los escritores (los lotes): cada COMMIT libera su undo y, con 10 MB fijos, se sobrescribe enseguida. El informe ya no puede reconstruir su foto. Con 200 MB autoextensibles y 1800 s, el informe leyó 200000 filas. GUARANTEE no deja reutilizar el undo UNEXPIRED, así que, si se llena, los que escriben fallan con ORA-30036. (casos/20261203T171030Z_C05_validar.txt)
 
 ## Parte C · C06 · ORA-30036
 1. Bloques y MB de undo que necesitaba la carga (USED_UBLK) y tamaño del undo cuando falló.
+La carga de 200000 filas necesitaba 5651 bloques (44,1 MB) de undo. Cuando falló, UNDO_L8 tenía 10 MB fijos (AUT = NO): 8,4 MB UNEXPIRED y 0,6 MB EXPIRED. Dio ORA-30036 a los 0,62 s y V$UNDOSTAT marcó NOSPACEERRCNT = 1. Con 200 MB autoextensibles la carga entró entera. (casos/20261203T171238Z_C06_diagnosticar.txt y casos/20261203T171249Z_C06_validar.txt)
 2. ¿Qué pasaría con la atomicidad si partieras la carga en lotes con COMMIT? ¿Cuándo lo aceptarías?
+Se pierde: si falla a mitad, unas filas quedan cambiadas y otras no, y un ROLLBACK ya no lo arregla. Además, el problema pasa a los lectores (ORA-01555, como en C05). Solo lo aceptaría si la carga se puede relanzar sin duplicar nada (sabiendo qué filas ya están hechas) y no coincide con informes largos.
 
 ## Parte C · C12 · Recuperación de la instancia
 1. ¿Qué valores tenían las cuentas 1 y 2 tras la caída y por qué una sobrevive y la otra no? Copia las líneas del alert log que lo prueban.
+Cuenta 1 = 1111 (confirmada antes del SHUTDOWN ABORT) y cuenta 2 = 1000 (el 2222 no estaba confirmado y se deshizo). Lo confirmado está en el redo en disco desde el COMMIT.
+Crash Recovery excluding pdb 2 which was cleanly closed.
+Started redo application at
+Completed redo application of 54.73MB
+Completed crash recovery at
+(casos/20261203T171318Z_C12_solucionar.txt y casos/20261203T171320Z_C12_validar.txt)
 2. ¿Qué parte hace el roll forward (redo) y qué parte el rollback (undo)? ¿Por qué no hubo que restaurar nada?
+El roll forward aplica todo el redo en línea (54,73 MB), también el 2222 sin confirmar. Después se abre la base y el rollback usa el undo para deshacer lo no confirmado. No hubo que restaurar porque no se perdió ningún fichero, solo murió la instancia: bastó con STARTUP. MTTR estimado: 3 s. (casos/20261203T171325Z_C12_observar.txt)
 
 ## Parte C · C15 · Flashback, undo temporal y cambio de undo
 1. SCN anotado, filas de la cuenta 77 antes del borrado, después y recuperadas con AS OF SCN. ¿Hasta cuándo habrías podido recuperarlas?
+SCN 8917908. Antes había 20 movimientos, después del DELETE 0, y con AS OF SCN recuperé los 20. Se pueden recuperar mientras el undo del DELETE siga ahí: UNDO_RETENTION = 900, unos 15 min, y sin garantía porque UNDOTBS1 está en NOGUARANTEE. Después, ORA-01555. (casos/20261210T164626Z_C15_diagnosticar.txt y casos/20261210T164630Z_C15_solucionar.txt)
 2. Redo generado por la carga en la tabla temporal con TEMP_UNDO_ENABLED = FALSE y = TRUE. Al cambiar UNDO_TABLESPACE, ¿qué estado tenían los segmentos del undo antiguo y del nuevo?
+20000 filas: 125096 bytes de redo con FALSE y 280 con TRUE, porque el undo de la tabla temporal va a TEMP y casi no genera redo. Al cambiar a UNDO_L8B, UNDOTBS1 quedó con 10 segmentos OFFLINE y UNDO_L8B con 10 ONLINE. No salió PENDING OFFLINE porque no había transacciones abiertas en el antiguo. (casos/20261210T164626Z_C15_diagnosticar.txt)
 
-## Parte D · Incidente 1 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+## Parte D · Incidente 1 · INC-807
+- **Síntoma (con números):** el script /tmp/t8/mantenimiento_807.sql falla al momento con ORA-00054 (lock TM, objeto 79238 = PAGO_PENDIENTE). El primer verificar: ESTADO en 10 (se esperaba 14) y 1 sesión con PAGO_PENDIENTE bloqueada.
+- **Pasos del PB-8 seguidos (herramientas y vistas):** apartado C (ORA-00054). Ejecuté el script como U8 para ver el error completo, y luego t8 locks PAGO_PENDIENTE, t8 transacciones y t8 parametros.
+- **Causa raíz:** la sesión 45 (SERIAL# 30037, módulo INC-807, el cobro) tenía PAGO_PENDIENTE en RX(3) y un TX X(6) sin confirmar (1 registro de undo), INACTIVE desde las 16:49:29. Con ddl_lock_timeout = 0, el ALTER TABLE no espera y falla.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** `t8 matar 45` y, como U8, `ALTER SESSION SET ddl_lock_timeout = 30;` + `@/tmp/t8/mantenimiento_807.sql` → Table altered. La corté porque llevaba minutos inactiva sin trabajar: solo se deshace ese cobro pendiente. Los 30 s son para que el DDL espere a transacciones cortas en vez de fallar.
+- **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab8/evidencia/incidentes/20261210T170157Z_INC-807_verificar.txt (ESTADO 14, 0 sesiones bloqueando).
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:** poner `ALTER SESSION SET ddl_lock_timeout = 30;` dentro del script y MAX_IDLE_BLOCKER_TIME (estaba en 0) para cortar sesiones inactivas que bloquean. Precio: el script puede tardar hasta 30 s, y quien deje una transacción abierta y se vaya la pierde.
 
-## Parte D · Incidente 2 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+## Parte D · Incidente 2 · INC-804
+- **Síntoma (con números):** el informe de cierre falla a los 20,6 s tras 1 fila con ORA-01555 (segmento _SYSSMU11_3229452084$) mientras corren los lotes. UNDO_RETENTION = 300 s, cuando los informes duran hasta 32 min (1920 s), y el undo no puede crecer (AUTOEXTENSIBLE 0). (incidentes/20261210T170835Z_INC-804_verificar.txt)
+- **Pasos del PB-8 seguidos (herramientas y vistas):** apartado E (ORA-01555). t8 undo y t8 parametros (tablespace, tamaño, AUTOEXTENSIBLE, retención y V$UNDOSTAT), y la consulta del fichero de UNDO_L8 en DBA_DATA_FILES.
+- **Causa raíz:** la «optimización» dejó el undo de la PDB en UNDO_L8, pequeño y fijo, con la retención en 5 min. Los lotes confirman, su undo se reutiliza y el informe ya no puede reconstruir su foto.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** como sysdba en FREEPDB1, sobre el fichero de UNDO_L8 que da DBA_DATA_FILES: `ALTER DATABASE DATAFILE ... RESIZE 200M;` y `ALTER DATABASE DATAFILE ... AUTOEXTEND ON NEXT 50M MAXSIZE 2G;`, y después `ALTER SYSTEM SET undo_retention = 1920;`. 1920 s = 32 min × 60. Hace falta también el espacio, porque con un fichero fijo la retención es solo un objetivo.
+- **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab8/evidencia/incidentes/20261210T171620Z_INC-804_verificar.txt (INFORME OK con 200000 filas en 20,9 s, retención 1920, AUTOEXTENSIBLE 1).
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:** ajustar la retención al informe más largo con margen y vigilar V$UNDOSTAT (SSOLDERRCNT, MAXQUERYLEN). No cambiar el undo sin mirar cuánto duran los informes. Precio: hasta 2 GB de disco para undo. No pongo GUARANTEE para no dar ORA-30036 a los lotes.
 
 ## Parte E · Reflexión
 1. De los once casos ★, ¿cuál se parece más a algo que hayas visto en una aplicación real o en tus prácticas? ¿Qué harías distinto ahora?
+El C04, la actualización perdida. En mis prácticas de apps es normal leer un valor, cambiarlo en el código y guardarlo, que es justo lo que hacían los tres ingresos que se pisaban (1100 en vez de 1300). Ahora lo haría con un UPDATE atómico (saldo = saldo + x) o, si tengo que decidir con el valor leído, con SELECT ... FOR UPDATE.
 2. Un caso sin ★ (C07, C08, C10 o C11) que hayas hecho y qué aprendiste de él (opcional, cuenta para la certificación).
+No he hecho ninguno de los casos sin ★.
